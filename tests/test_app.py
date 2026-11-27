@@ -1338,7 +1338,7 @@ def test_completed_result_supports_brief_standard_and_detailed_content():
 
     display_css = (Path(__file__).parents[1] / "static" / "display-mode.css").read_text()
     assert ".brief-target,.brief-required,.completed-score,.completed-detail{display:none}" in display_css
-    assert 'html[data-display-mode="brief"] .completed-limited-score{display:inline}' in display_css
+    assert 'html[data-display-mode="brief"] .completed-score{display:inline}' in display_css
     assert 'html[data-display-mode="standard"] .completed-score' in display_css
     assert 'html[data-display-mode="detailed"] .completed-detail' in display_css
 
