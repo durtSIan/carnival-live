@@ -208,7 +208,7 @@ def create_app(service: MatchService | None = None, setup_source=None, favourite
 
     @app.get("/setup/organisation/<organisation_id>")
     def setup_organisation(organisation_id: str):
-        name, selected, error = request.args.get("name", "Organisation"), request.args.get("season", ""), ""
+        name, selected, error = request.args.get("name", "Organisation"), request.args.get("season", ""), request.args.get("follow_error", "")
         try:
             seasons = current_seasons_only(source.get_organisation_seasons(organisation_id))
             if not selected and seasons:
@@ -236,7 +236,38 @@ def create_app(service: MatchService | None = None, setup_source=None, favourite
             favourites=favourite_items, saved_grade_ids=saved_grade_ids,
             saved_club_grade_ids=saved_club_grade_ids,
             club_filter=favourites.club_filter(), club_filters=favourites.club_filters(),
+            all_club_teams_saved=bool(club_team_grades) and all(
+                grade["id"] in saved_club_grade_ids | saved_grade_ids for grade in club_team_grades
+            ),
         )
+
+    @app.post("/setup/organisation/<organisation_id>/follow-all")
+    def follow_all_club_teams(organisation_id: str):
+        name = request.form.get("name", "").strip()
+        selected = request.form.get("season", "").strip()
+        target = url_for("setup_organisation", organisation_id=organisation_id, name=name, season=selected)
+        if not name or not selected:
+            return "Please reopen the club page and try again.", 400
+        try:
+            seasons = current_seasons_only(source.get_organisation_seasons(organisation_id))
+            if selected not in {str(item.get("id") or "") for item in seasons}:
+                return "That season is no longer available. Please reopen the club page.", 400
+            # Fetch the authoritative team list, not grade IDs submitted by a browser.
+            grades = club_team_grade_options(source.get_organisation_teams(organisation_id, selected))
+        except Exception:
+            g.usage_source_error = True
+            app.logger.exception("Could not load club teams for bulk following")
+            return redirect(url_for("setup_organisation", organisation_id=organisation_id, name=name, season=selected,
+                                    follow_error="Could not load the club's teams. Nothing was added. Please try again shortly."))
+        if not grades:
+            return redirect(url_for("setup_organisation", organisation_id=organisation_id, name=name, season=selected,
+                                    follow_error="No current teams were found for this club. Nothing was added."))
+        grade_wide = {item.get("grade_id") for item in favourites.all() if not item.get("club_name")}
+        for grade in grades:
+            if grade["id"] not in grade_wide:
+                favourites.save(grade["id"], grade["name"], grade["owning_organisation"], name)
+        favourites.add_club_filter(name)
+        return redirect(target)
 
     @app.post("/setup/favourite")
     def save_favourite():

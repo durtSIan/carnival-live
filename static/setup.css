@@ -150,6 +150,9 @@ button:disabled {
 .search-form .input-help { margin: 0 0 4px; }
 .search-form button { min-height: 48px; font: inherit; font-weight: 800; }
 .search-form :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.follow-all-teams{display:grid;gap:8px;margin:0 0 16px}
+.follow-all-teams button{min-height:48px;font-size:15px}
+.follow-all-teams small{color:var(--muted);line-height:1.4}
 .input-help { display: block; margin: 7px 0 16px; color: var(--muted); font-size: 12px; }
 section { margin-top: 28px; }
 h2 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
