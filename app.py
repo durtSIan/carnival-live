@@ -167,6 +167,7 @@ def create_app(service: MatchService | None = None, setup_source=None, favourite
             favourites.club_filters() if using_saved_favourites else ""
         )
         error = ""
+        failed_grades = []
         try:
             if grade_ids:
                 matches = match_service.matches_for_grades(
@@ -175,6 +176,11 @@ def create_app(service: MatchService | None = None, setup_source=None, favourite
                 )
             else:
                 matches = match_service.matches_for_date(grade_id, selected_date, timezone_name)
+            failed_grades = list(dict.fromkeys(getattr(matches, "failed_grades", [])))
+            if failed_grades:
+                g.usage_source_error = True
+                if not matches.successful_grades:
+                    error = None
         except Exception as exc:
             g.usage_source_error = True
             app.logger.exception("Could not load live cricket data")
@@ -182,6 +188,7 @@ def create_app(service: MatchService | None = None, setup_source=None, favourite
         return render_template(
             "dashboard.html", matches=matches, selected_date=selected_date, error=error,
             has_saved_feed=bool(favourite_grade_ids),
+            failed_grades=failed_grades,
         )
 
     @app.get("/setup")

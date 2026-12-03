@@ -60,8 +60,9 @@
   <main>
     <p id="score-connection" class="score-connection" role="status" hidden></p>
     <div id="score-feed"{% if error is none %} data-refresh-failed{% endif %}>
+    {% if failed_grades %}<p class="score-connection" role="status">Could not refresh: {{ failed_grades|join(', ') }}. Retrying these selections automatically.</p>{% endif %}
     {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
-    {% if not matches and error == '' %}<div class="notice">No live matches yet. Scores will display when matches start.</div>{% endif %}
+    {% if not matches and error == '' and not failed_grades %}<div class="notice">No live matches yet. Scores will display when matches start.</div>{% endif %}
     <section class="match-grid">
       {% set grade_group = namespace(name=None) %}
       {% set pool_group = namespace(key=None) %}

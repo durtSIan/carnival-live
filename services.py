@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import re
-
-import requests
+import logging
 
 from data_sources.base import CricketDataSource
 from models import Match
@@ -11,6 +10,15 @@ from models import Match
 UPCOMING = {"UPCOMING"}
 HIDDEN_FINAL = {"CANCELLED", "NO RESULT"}
 FINAL_STATUSES = {"COMPLETED", "FORFEITED"}
+
+
+class FeedResult(list):
+    """Per-request failures; never keep one user's feed state on the service."""
+
+    def __init__(self, matches, failed_grades, successful_grades):
+        super().__init__(matches)
+        self.failed_grades = failed_grades
+        self.successful_grades = successful_grades
 
 
 class MatchService:
@@ -31,8 +39,16 @@ class MatchService:
         clubs = self._normalise_club_filters(club_name)
         combined: list[Match] = []
         seen: set[str] = set()
+        failed_grades = []
+        successful_grades = 0
         for grade_id in grade_ids:
-            grade_matches = self.source.get_matches(grade_id, timezone_name)
+            try:
+                grade_matches = self.source.get_matches(grade_id, timezone_name)
+            except Exception:
+                logging.getLogger(__name__).exception("Could not load grade %s; continuing other selections", grade_id)
+                failed_grades.append((grade_names or {}).get(grade_id) or "Unnamed grade")
+                continue
+            successful_grades += 1
             if grade_clubs is not None and grade_id in grade_clubs:
                 saved_scope = grade_clubs.get(grade_id)
                 clubs_for_grade = (
@@ -66,7 +82,7 @@ class MatchService:
                     continue
                 seen.add(match.match_id)
                 combined.append(match)
-        return self._with_scorecards(combined)
+        return FeedResult(self._with_scorecards(combined), failed_grades, successful_grades)
 
     @classmethod
     def _normalise_club_filters(cls, value: str | list[str]) -> list[str]:
@@ -134,7 +150,8 @@ class MatchService:
         for match in visible:
             try:
                 results.append(self.source.add_scorecard(match))
-            except requests.RequestException:
+            except Exception:
+                logging.getLogger(__name__).exception("Could not load scorecard %s; keeping fixture", match.match_id)
                 results.append(match)
         competition_order: dict[str, int] = {}
         for match in results:

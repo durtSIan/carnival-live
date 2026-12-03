@@ -24,7 +24,7 @@ class PlayCricketPublicSource:
     def __init__(
         self,
         session: requests.Session | None = None,
-        timeout: int = 30,
+        timeout: int = 8,
         playhq: PlayHQPublicEnricher | None = None,
         grade_over_limits: dict[str, int] | None = None,
         response_cache: SharedResponseCache | None = None,
